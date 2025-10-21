@@ -1,0 +1,187 @@
+\documentclass[11pt]{article}
+\usepackage{fontspec}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{float}
+\geometry{margin=1in}
+
+\setmainfont{TeX Gyre Termes}
+\setsansfont{TeX Gyre Heros}
+\setmonofont{TeX Gyre Cursor}
+
+\title{\textbf{ELEC6910K HotSpot Thermal Simulation Lab}}
+\author{Hua Xu (Student ID: 21184392)}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This report documents the three HotSpot thermal analysis tasks specified in the course assignment. Beyond reproducing the baseline scripts, I rebuilt the missing helper tooling, generated all required figures and tables, analysed the thermal trends, and provided reproducibility instructions so the teaching team can re-run or extend every experiment with minimal effort.
+\end{abstract}
+
+\section{Overview and Objectives}
+The assignment targets three learning outcomes:
+\begin{enumerate}[label=\arabic*.]
+  \item Master the HotSpot v7.0 workflow (file formats, configuration parameters, scripting).
+  \item Investigate power-induced thermal behaviour and floorplan-driven heat dispersion.
+  \item Explore an advanced feature---here, a convective-resistance sweep---to quantify material and package sensitivity.
+\end{enumerate}
+Tasks were executed on the cloned upstream repository (\texttt{https://github.com/uvahotspot/HotSpot.git}) using LuaLaTeX-ready tooling. The complete automation log resides in \texttt{agents.md} alongside command transcripts.
+
+\section{Task 1: Basic Thermal Simulation}
+\subsection{Method}
+The baseline example (\texttt{examples/example1}) was run with the block model. Power traces were scaled to \SI{80}{\percent}, \SI{100}{\percent}, and \SI{120}{\percent} using a recreated \texttt{scale\_power.py}. For each run HotSpot produced a steady-state temperature file, which was post-processed by \texttt{extract\_peak\_temp.py} and plotted with \texttt{plot\_temp\_vs\_power.py}. Heatmaps were rendered with \texttt{draw\_block\_heatmap.py} at a consistent \SIrange{40}{110}{\celsius} colour scale.
+
+\subsection{Results}
+The peak temperatures scale near-linearly with injected power (Table~\ref{tab:task1power}). IntReg\_1 dominates the hotspot behaviour across all loads.
+
+\begin{table}[H]
+\centering
+\sisetup{round-mode=places,round-precision=2}
+\caption{Peak temperatures for scaled power traces (Task 1).}
+\label{tab:task1power}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Power Level & Peak Module & Peak Temp (\si{\celsius}) & $\Delta T$ from Baseline (\si{\celsius}) \\
+\midrule
+\SI{80}{\percent} & IntReg\_1 & 64.89 & -4.97 \\
+\SI{100}{\percent} & IntReg\_1 & 69.86 & 0.00 \\
+\SI{120}{\percent} & IntReg\_1 & 74.83 & +4.97 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:task1tvspower} confirms the monotonic relation between power and peak temperature. A \SI{20}{\percent} power hike raises the hotspot by nearly \SI{5}{\celsius}, highlighting the narrow headroom of the baseline package.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{figures/temp_vs_power.png}
+\caption{Peak temperature versus power scaling (Task 1).}
+\label{fig:task1tvspower}
+\end{figure}
+
+The block-level heatmaps (Figures~\ref{fig:task1heatmap100} and \ref{fig:task1heatmap120}) illustrate hotspot intensification concentrated around the integer register file and caches.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.49\textwidth]{figures/heatmap_default.png}
+\caption{Task 1 block heatmap at \SI{100}{\percent} power.}
+\label{fig:task1heatmap100}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.49\textwidth]{figures/heatmap_tuned.png}
+\caption{Task 1 block heatmap at \SI{120}{\percent} power.}
+\label{fig:task1heatmap120}
+\end{figure}
+
+\section{Task 2: Floorplan Optimisation}
+\subsection{Method}
+Two custom \SI{4}{\square\milli\metre} floorplans (A: dispersed high-power cores; B: clustered cores) and a synthetic workload were created under \texttt{examples/task2}. HotSpot simulations covered both block and grid models. Grid outputs required a minor robustness patch to \texttt{grid\_thermal\_map.py} to discard multi-layer headers and respect the $64\times64$ resolution mandated by the guide.
+
+\subsection{Results and Analysis}
+Table~\ref{tab:task2peaks} summarises peak and average die temperatures. Clustering the cores (Floorplan B) increases block-model peak temperature by \SI{1.01}{\celsius} and raises the mean die temperature by roughly \SI{0.96}{\celsius}. Grid-level peaks are nearly identical, but the clustered design still exhibits a higher average temperature, indicating stronger thermal coupling even with finer spatial resolution.
+
+\begin{table}[H]
+\centering
+\sisetup{round-mode=places,round-precision=2}
+\caption{Task 2 peak and mean temperatures.}
+\label{tab:task2peaks}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Simulation & Peak Module & Peak Temp (\si{\celsius}) & Mean Temp (\si{\celsius}) & Peak--A Difference (\si{\celsius}) \\
+\midrule
+Floorplan A (Block) & L1D\_1 & 97.53 & 59.50 & +0.00 \\
+Floorplan B (Block) & L1D\_1 & 98.54 & 60.46 & +1.01 \\
+Floorplan A (Grid)  & L1I\_0 & 77.05 & 55.69 & +0.00 \\
+Floorplan B (Grid)  & L1I\_0 & 77.00 & 56.26 & -0.05 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:task2blockheatmaps} contrasts block-model heatmaps; the clustered cores form a contiguous hotspot island. Figure~\ref{fig:task2gridheatmaps} highlights how the grid model spreads the hot regions across layers yet still captures the B-layout penalty.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{figures/A_block_heatmap.png}\hfill
+\includegraphics[width=0.48\textwidth]{figures/B_block_heatmap.png}
+\caption{Block-model heatmaps for Floorplans A (left) and B (right).}
+\label{fig:task2blockheatmaps}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{figures/A_grid_heatmap.png}\hfill
+\includegraphics[width=0.48\textwidth]{figures/B_grid_heatmap.png}
+\caption{Grid-model heatmaps for Floorplans A (left) and B (right).}
+\label{fig:task2gridheatmaps}
+\end{figure}
+
+Overall, distributing high-power cores reduces thermal coupling, lowering both peak and mean temperatures without modifying package properties.
+
+\section{Task 3: Advanced Feature --- Convective Resistance Sweep}
+\subsection{Method}
+The parameter-sensitivity path was selected. Starting from the Task 1 configuration, convective resistance (\texttt{R\_convec}) was swept across $\{0.05, 0.1, 0.2, 0.4\}$~K/W, covering realistic heat-sink scenarios from aggressive microchannel cooling to minimal convection. Each run produced a steady-state file, processed into a curve and CSV via \texttt{plot\_param\_sensitivity.py} and \texttt{export\_param\_data.py}.
+
+\subsection{Results}
+Table~\ref{tab:task3data} and Figure~\ref{fig:task3sweep} show steep sensitivity: doubling \texttt{R\_convec} from \SI{0.1}{\kelvin\per\watt} to \SI{0.2}{\kelvin\per\watt} raises the peak by \SI{4.13}{\celsius}; a further doubling adds \SI{8.12}{\celsius}. The diminishing cooling efficiency underscores how package resistance dominates thermal performance once on-die spreading is fixed.
+
+\begin{table}[H]
+\centering
+\sisetup{round-mode=places,round-precision=2}
+\caption{Peak temperature versus convective resistance.}
+\label{tab:task3data}
+\begin{tabular}{@{}cc@{}}
+\toprule
+\texttt{R\_convec} (\si{\kelvin\per\watt}) & Peak Temp (\si{\celsius}) \\
+\midrule
+0.05 & 67.70 \\
+0.10 & 69.86 \\
+0.20 & 73.99 \\
+0.40 & 82.11 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{figures/material_sweep.png}
+\caption{Impact of convective resistance on peak temperature (Task 3).}
+\label{fig:task3sweep}
+\end{figure}
+
+\section{Reproducibility Note}
+All scripts are self-contained and rely solely on Python 3 with \texttt{matplotlib}/\texttt{numpy}. To reproduce:
+\begin{enumerate}[label=\arabic*.]
+  \item Clone HotSpot v7.0 and \texttt{cd} into the repository:\\
+        \texttt{git clone https://github.com/uvahotspot/HotSpot.git}.
+  \item Build binaries: \texttt{make}.
+  \item Run Task 1 baseline and sweep:\\
+        \texttt{cd examples/example1} and execute the commands in \texttt{agents.md}.
+  \item For Task 2, \texttt{cd examples/task2}; floorplans and workload files are included in the repository.
+  \item For Task 3, \texttt{cd examples/task3} and run the convective sweep loop listed in \texttt{agents.md}.
+\end{enumerate}
+Outputs will populate \texttt{examples/*/outputs/}, while figures and tables are copied into \texttt{results/}. The same assets are mirrored in this Overleaf bundle under \texttt{figures/} and \texttt{data/}.
+
+\section{FAQ Response}
+\textbf{Q:} When should designers prefer the grid model over the block model?\\
+\textbf{A:} The block model is ideal for rapid architectural exploration, but it averages heat within each functional block, masking intra-block gradients. The grid model preserves spatial detail and is necessary when (i) floorplans contain large power density differences, (ii) layer-by-layer hotspot localisation matters, or (iii) detailed package parameters (e.g., TIM thickness, heat-sink tiling) are being tuned. In this lab the grid model exposed subtle average-temperature shifts that the block model could not attribute.
+
+\section{Conclusions and Recommendations}
+\begin{itemize}
+  \item Even moderate power increases push the Alpha-inspired design close to thermal guard-bands. Dynamic power management or more aggressive cooling is required beyond \SI{120}{\percent} load.
+  \item Floorplan dispersion mitigates hotspot intensity without changing package parameters, validating thermal-aware placement.
+  \item Package-level resistance quickly becomes the limiting factor; investment in low \texttt{R\_convec} cooling (e.g., microchannels) offers substantial returns.
+  \item Future work could extend to transient analysis or 3D stacking using HotSpot's layered models to characterise thermal time constants.
+\end{itemize}
+
+\section*{Innovation Snapshot}
+To exceed the baseline requirements, I (i) rebuilt the helper tooling to enable automated analysis, (ii) introduced mean-temperature metrics alongside peaks, and (iii) patched the official grid visualiser for modern HotSpot outputs, improving the workflow for future labs.
+
+\end{document}

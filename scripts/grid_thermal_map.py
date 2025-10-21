@@ -75,7 +75,21 @@ with open(flp_filename, "r") as fp:
 temps = []
 with open(temperatures_filename, "r") as fp:
   for line in fp:
-    temps.append(float(line.strip().split()[1]))
+    stripped = line.strip()
+    if not stripped or stripped.startswith('Layer') or stripped.startswith('#'):
+      continue
+    parts = stripped.split()
+    if len(parts) < 2:
+      continue
+    if len(temps) >= rows * cols:
+      break
+    try:
+      temps.append(float(parts[1]))
+    except ValueError:
+      continue
+
+if len(temps) != rows * cols:
+  raise ValueError("Grid data does not match requested resolution.")
 
 temps = np.reshape(temps, (rows, cols))
 
