@@ -98,7 +98,7 @@ def main() -> None:
     plt.xticks(list(xs), [format_tick(x) for x in xs])
     plt.tight_layout()
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    plt.savefig(args.output)
+    plt.savefig(args.output, dpi=300)
     plt.close()
 
 

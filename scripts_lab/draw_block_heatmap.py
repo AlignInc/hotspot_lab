@@ -110,7 +110,7 @@ def draw_heatmap(blocks, temps, output: Path, vmin, vmax, title) -> None:
 
     plt.tight_layout()
     output.parent.mkdir(parents=True, exist_ok=True)
-    plt.savefig(output)
+    plt.savefig(output, dpi=300)
     plt.close(fig)
 
 

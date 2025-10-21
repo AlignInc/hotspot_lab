@@ -81,7 +81,7 @@ def main() -> None:
     plt.grid(True, linestyle="--", linewidth=0.5)
     plt.tight_layout()
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    plt.savefig(args.output)
+    plt.savefig(args.output, dpi=300)
 
 
 if __name__ == "__main__":

@@ -113,4 +113,4 @@ axs.set_yticklabels([n*(10**3) for n in np.linspace(0, total_length, 5)])
 axs.set_ylabel("Vertical Position (mm)")
 
 plt.axis('scaled')
-plt.savefig(output_filename)
+plt.savefig(output_filename, dpi=300)
